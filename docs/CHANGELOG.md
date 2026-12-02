@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-02
+
+### Changed
+
+- CalDAV: go-webdav 0.8.0 (from 0.7.0), in both the CLI and the desktop app.
+  The server now reports the calendar's write privileges
+  (`current-user-privilege-set`) to clients.
+- CI: OpenSSF Scorecard action 2.6.0.
+- First release built by the combined CLI and desktop release workflow.
+
 ### Fixed
 
 - Desktop preview: a `screen=` value naming a built-in object property (such as
