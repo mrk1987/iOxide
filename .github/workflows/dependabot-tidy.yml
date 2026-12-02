@@ -1,0 +1,61 @@
+name: Dependabot desktop tidy
+
+# Dependabot updates go.mod and desktop/go.mod in separate pull requests.
+# desktop/go.mod replaces the root module with "..", so when a root pull
+# request bumps a dependency both modules use, desktop/go.mod goes stale and
+# every Desktop job fails on "go mod tidy -diff". This job runs go mod tidy in
+# desktop/ on Dependabot's root pull requests and pushes the result.
+#
+# A push made with GITHUB_TOKEN starts no workflows, so the job then starts CI
+# and Desktop CI on the branch through workflow_dispatch. Their check runs
+# land on the new head commit and count as the pull request's checks.
+
+on:
+  pull_request:
+    paths: ["go.mod", "go.sum"]
+
+permissions:
+  contents: read
+
+jobs:
+  tidy:
+    name: Tidy desktop module
+    # Only Dependabot's own pull requests from this repository. Dependabot runs
+    # get a read-only token unless the job asks for more, as it does here.
+    if: >-
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the tidy commit
+      actions: write # start CI and Desktop CI with workflow_dispatch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: desktop/go.mod
+          cache: false
+      - name: go mod tidy in desktop/
+        working-directory: desktop
+        env:
+          GOTOOLCHAIN: local
+        run: go mod tidy
+      - name: Push and start CI
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- desktop/go.mod desktop/go.sum; then
+            echo "desktop/go.mod is already tidy."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -s -m "build(deps): tidy desktop module" -- desktop/go.mod desktop/go.sum
+          git push origin "HEAD:${BRANCH}"
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh workflow run desktop.yml --ref "$BRANCH"
+          echo "Pushed the tidy commit and started CI and Desktop CI on ${BRANCH}."
