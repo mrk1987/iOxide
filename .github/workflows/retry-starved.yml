@@ -1,0 +1,54 @@
+name: Retry runner-starved jobs
+
+# GitHub sometimes finds no hosted macOS runner for a job and cancels it after
+# 15 minutes with "The job was not acquired by Runner of type hosted even after
+# multiple attempts" (macOS arm64 capacity). The run is then marked failed
+# although the code was never built, and a release stops before publishing.
+# This workflow reruns the failed jobs of such a run, at most twice, and only
+# when every failed job failed that way: real test failures are left alone.
+#
+# It never checks out or runs code from the run it looks at.
+
+on:
+  workflow_run:
+    workflows: [CI, Desktop CI, Release]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    name: Retry runner-starved jobs
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # rerun the failed jobs
+      checks: read # read the jobs' annotations
+    steps:
+      - name: Rerun if no job had a real failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          jobs=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/attempts/${ATTEMPT}/jobs" --paginate \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "\(.id)\t\(.name)"')
+          if [ -z "$jobs" ]; then
+            echo "No failed jobs found."; exit 0
+          fi
+          starved=0
+          while IFS=$'\t' read -r id name; do
+            if gh api "repos/${GITHUB_REPOSITORY}/check-runs/${id}/annotations" --jq '.[].message' |
+               grep -qF 'was not acquired by Runner'; then
+              echo "No runner: ${name}"
+              starved=$((starved + 1))
+            else
+              echo "Real failure: ${name}. Not retrying."
+              exit 0
+            fi
+          done <<< "$jobs"
+          echo "Rerunning ${starved} job(s) that never got a runner (attempt ${ATTEMPT})."
+          gh run rerun "$RUN_ID" --failed -R "$GITHUB_REPOSITORY"
