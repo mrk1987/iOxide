@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- CI: Dependabot pull requests that bump the root module now get
+  `go mod tidy` in `desktop/` pushed to them automatically, so the Desktop
+  jobs no longer fail on a stale `desktop/go.mod`. CI can be started by hand
+  (`workflow_dispatch`); its DCO job then checks the branch's open pull
+  request.
+
 ## [1.2.1] - 2026-12-02
 
 ### Changed
