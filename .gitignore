@@ -29,3 +29,7 @@ auth.json
 /desktop/build/icons.icns
 /desktop/*.syso
 /.playwright-mcp/
+
+# Secrets: local-only, never committed (/.secrets convention)
+/.secrets/*
+!/.secrets/.gitkeep
