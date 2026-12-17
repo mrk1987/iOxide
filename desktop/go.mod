@@ -5,8 +5,8 @@ go 1.27.4
 require (
 	github.com/mrk1987/ioxide v0.0.0
 	github.com/wailsapp/wails/v3 v3.1.0
-	github.com/zalando/go-keyring v0.2.8
-	golang.org/x/sys v0.50.0
+	github.com/zalando/go-keyring v0.2.9
+	golang.org/x/sys v0.51.0
 )
 
 require (
