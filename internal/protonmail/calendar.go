@@ -920,7 +920,8 @@ type CalendarEventDeleteSyncEntry struct {
 
 // SyncCalendarEvents applies several writes to a calendar in one request,
 // as Proton's own client does. The result has one entry per write, in the
-// same order; deletes yield nil. Any rejected entry fails the whole call.
+// same order. Deletes yield nil, including when the event is already gone
+// or Proton omits the delete response from a successful batch.
 func (c *Client) SyncCalendarEvents(calID string, writes []EventWrite, userKr openpgp.KeyRing) ([]*CalendarEvent, error) {
 	if len(writes) == 0 {
 		return nil, nil
@@ -992,13 +993,7 @@ func (c *Client) SyncCalendarEvents(calID string, writes []EventWrite, userKr op
 	}
 	var respData struct {
 		resp
-		Responses []struct {
-			Index    int
-			Response struct {
-				resp
-				Event *CalendarEvent
-			}
-		}
+		Responses []syncEntryResponse
 	}
 	if err := c.doJSON(req, &respData); err != nil {
 		return nil, fmt.Errorf("SyncCalendarEvents: %w", err)
@@ -1006,23 +1001,55 @@ func (c *Client) SyncCalendarEvents(calID string, writes []EventWrite, userKr op
 	log.Printf("protonmail: synced %d events to calendar %s: prepared in %s, stored in %s", len(writes), calID,
 		prepared.Sub(start).Round(time.Millisecond), time.Since(prepared).Round(time.Millisecond))
 
+	return syncResults(writes, respData.Code, respData.Responses)
+}
+
+// syncEntryResponse is Proton's answer to one entry of a batch write.
+type syncEntryResponse struct {
+	Index    int
+	Response struct {
+		resp
+		Event *CalendarEvent
+	}
+}
+
+// syncResults matches Proton's answers to the writes. Every create and update
+// must come back with its stored event. Proton may leave deletes out of an
+// accepted batch, and deleting an event that is already gone is no failure.
+func syncResults(writes []EventWrite, batchCode int, responses []syncEntryResponse) ([]*CalendarEvent, error) {
 	results := make([]*CalendarEvent, len(writes))
-	answered := 0
-	for _, r := range respData.Responses {
+	answeredDeletes := make([]bool, len(writes))
+	for _, r := range responses {
 		if r.Index < 0 || r.Index >= len(writes) {
 			return nil, fmt.Errorf("SyncCalendarEvents: response for unknown entry %d", r.Index)
+		}
+		isDelete := writes[r.Index].Event == nil
+		if isDelete && r.Response.Code == codeEventGone {
+			answeredDeletes[r.Index] = true
+			continue
 		}
 		if err := r.Response.Err(); err != nil {
 			return nil, fmt.Errorf("SyncCalendarEvents: Proton rejected entry %d: %w", r.Index, err)
 		}
-		if writes[r.Index].Event != nil && r.Response.Event == nil {
+		if isDelete {
+			if r.Response.Code != 1000 && r.Response.Code != 1001 {
+				return nil, fmt.Errorf("SyncCalendarEvents: Proton rejected entry %d: %w", r.Index, &APIError{Code: r.Response.Code})
+			}
+			answeredDeletes[r.Index] = true
+			continue
+		}
+		if r.Response.Event == nil {
 			return nil, fmt.Errorf("SyncCalendarEvents: no event in response for entry %d (code %d)", r.Index, r.Response.Code)
 		}
 		results[r.Index] = r.Response.Event
-		answered++
 	}
-	if answered != len(writes) {
-		return nil, fmt.Errorf("SyncCalendarEvents: %d writes, %d responses", len(writes), answered)
+	for i, w := range writes {
+		if w.Event == nil && !answeredDeletes[i] && batchCode != 1000 && batchCode != 1001 {
+			return nil, fmt.Errorf("SyncCalendarEvents: no response for delete entry %d: %w", i, &APIError{Code: batchCode})
+		}
+		if w.Event != nil && results[i] == nil {
+			return nil, fmt.Errorf("SyncCalendarEvents: no response for entry %d", i)
+		}
 	}
 	return results, nil
 }

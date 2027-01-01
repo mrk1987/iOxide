@@ -14,6 +14,11 @@ All notable changes to this project are documented here. The format follows
   (`workflow_dispatch`); its DCO job then checks the branch's open pull
   request.
 
+### Fixed
+
+- Deleting an event through CalDAV no longer returns HTTP 500 after Proton
+  deletes it. Deleting an event that is already gone also succeeds.
+
 ## [1.2.1] - 2026-12-02
 
 ### Changed
