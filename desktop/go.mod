@@ -4,8 +4,8 @@ go 1.27.5
 
 require (
 	github.com/mrk1987/ioxide v0.0.0
-	github.com/wailsapp/wails/v3 v3.1.0
-	github.com/zalando/go-keyring v0.2.8
+	github.com/wailsapp/wails/v3 v3.2.0
+	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/sys v0.51.0
 )
 
@@ -14,7 +14,7 @@ require (
 	github.com/cloudflare/circl v1.6.5 // indirect
 	github.com/coder/websocket v1.8.14 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
-	github.com/ebitengine/purego v0.11.1 // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/emersion/go-bcrypt v0.0.0-20170822072041-6e724a1baa63 // indirect
 	github.com/emersion/go-ical v0.0.0-20261112170022-46c5b53a1723 // indirect
 	github.com/emersion/go-webdav v0.8.1 // indirect
