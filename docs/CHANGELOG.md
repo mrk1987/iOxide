@@ -19,6 +19,12 @@ All notable changes to this project are documented here. The format follows
 - Deleting an event through CalDAV no longer returns HTTP 500 after Proton
   deletes it. Deleting an event that is already gone also succeeds.
 
+### Security
+
+- Go 1.27.5 (from 1.27.4), which fixes four standard library vulnerabilities in
+  `net/http` and `encoding/json` (GO-2026-7038, GO-2026-7049, GO-2026-7051 and
+  GO-2026-7052).
+
 ## [1.2.1] - 2026-12-02
 
 ### Changed
