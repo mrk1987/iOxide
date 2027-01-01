@@ -63,6 +63,8 @@ const (
 	CodeInvalidRefreshToken = 10013
 	// CodeNotFound is returned for a calendar event that does not exist.
 	CodeNotFound = 2061
+	// codeEventGone is returned for a batch entry whose event no longer exists.
+	codeEventGone = 2501
 )
 
 // APIError is an error reported by the Proton API.
