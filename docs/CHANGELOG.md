@@ -6,8 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.2] - 2027-01-01
+
 ### Changed
 
+- CalDAV: go-webdav 0.8.1 (from 0.8.0), and `golang.org/x/crypto` 0.61.0, in
+  both the CLI and the desktop app.
+- Desktop: Wails 3.2.0 (from 3.1.0) and go-keyring 0.2.9 (from 0.2.8).
+- Docker: updated Alpine and Go base images.
+- CI: action-gh-release 3.1.1.
 - CI: Dependabot pull requests that bump the root module now get
   `go mod tidy` in `desktop/` pushed to them automatically, so the Desktop
   jobs no longer fail on a stale `desktop/go.mod`. CI can be started by hand
